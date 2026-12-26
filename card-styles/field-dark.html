@@ -18,7 +18,7 @@
     <div class="setup">
       <div class="modes" id="modes" role="group" aria-label="Режим"></div>
       <div class="races" id="races"></div>
-      <div class="sys"><button class="btn ghost sm" id="reset" type="button">Заново</button><button class="btn ghost sm" id="snd" type="button" aria-pressed="true">Звук: вкл</button><button class="btn ghost sm" id="upmode" type="button" aria-pressed="false" title="Вручную: тройку сливают нажатием, если у двоих есть ход. Сразу: собрали три одинаковых вплотную — они сливаются тут же.">Апгрейд: вручную</button></div>
+      <div class="sys"><button class="btn ghost sm" id="reset" type="button">Заново</button><button class="btn ghost sm" id="snd" type="button" aria-pressed="true">Звук: вкл</button><button class="btn ghost sm" id="upmode" type="button" aria-pressed="false" title="Вручную: тройку сливают нажатием, если у двоих есть ход. Сразу: собрали три одинаковых вплотную — они сливаются тут же.">Апгрейд: вручную</button><button class="btn ghost sm" id="ailevel" type="button" title="Сила противника. Лёгкий думает только о своём ходе и часто ошибается, нормальный учитывает ваш ответ, зверь просчитывает по два хода за каждую сторону.">ИИ: нормальный</button></div>
     </div>
     <div class="bar" id="topbar"></div>
     <div class="board-wrap" id="bwrap"><canvas id="table" aria-hidden="true"></canvas><div class="grid" id="grid"></div></div>
@@ -33,7 +33,7 @@
   <header>
     <p class="eyebrow" id="eyebrow">Три режима · шесть рас</p>
     <h1>Поле · тёмная редакция</h1>
-    <p class="lede">Юниты стоят там, где их выставили. В свой ход вы сами выбираете, кого бить: прямо или по диагонали вперёд. Лишний урон проходит дальше: в юнита за убитым, а потом в героя. Герои по 30 ХП, в руку по 2 карты за ход. Противник перед каждым действием проигрывает тысячи коротких боёв и выбирает ход, который чаще приводил к лучшей позиции (метод Монте-Карло); карт в вашей руке он не видит.</p>
+    <p class="lede">Юниты стоят там, где их выставили. В свой ход вы сами выбираете, кого бить: прямо или по диагонали вперёд. Лишний урон проходит дальше: в юнита за убитым, а потом в героя. Герои по 30 ХП, в руку по 2 карты за ход. Противник перед каждым действием проигрывает тысячи коротких боёв и выбирает ход, который чаще приводил к лучшей позиции (метод Монте-Карло); карт в вашей руке он не видит. Силу противника меняет кнопка «ИИ» наверху: лёгкий, нормальный или зверь.</p>
   </header>
   <p class="mdesc" id="mdesc"></p>
 
@@ -937,6 +937,15 @@ function gainMana(side, n, fromEl){
 }
 /* Instant upgrades (a switch): three identical units standing together merge the moment they meet, for both sides.
    The merge goes into the unit that completed the trio, else into the one whose row suits the next tier best. */
+/* Opponent strength. ms: thinking time for the first action of a turn and for each next one; horizon: how many turn ends a
+   simulated game runs to (1 = only its own turn, 2 = also your answer, 4 = two turns each); blunder: chance to play a quick heuristic move instead. */
+const AI_LEVELS = {
+  easy:   {name:'лёгкий',     ms:[90, 45],   horizon:1, blunder:.3},
+  normal: {name:'нормальный', ms:[240, 120], horizon:2, blunder:.08},
+  hard:   {name:'зверь',      ms:[650, 260], horizon:4, blunder:0},
+};
+let AI_LEVEL = 'normal';
+try { const l = localStorage.getItem('fieldAILevel'); if (AI_LEVELS[l]) AI_LEVEL = l; } catch (e) {}
 let INSTANT_UP = false;
 try { INSTANT_UP = localStorage.getItem('fieldInstantUp') === '1'; } catch (e) {}
 async function autoMerge(side, pref){
@@ -1316,7 +1325,8 @@ async function playAct(side, a){
 async function aiTurn(side = 'e'){
   const g = S; let after = null;
   for (let n = 0; n < 50 && !g.over; n++){
-    const quick = g.fast || RM, r = await Brain.think({...snapshot(side), ms:n ? quick ? 130 : 260 : quick ? 260 : 650, after});
+    const L = AI_LEVELS[AI_LEVEL], quick = g.fast || RM, ms = L.ms[n ? 1 : 0] * (quick ? .5 : 1);
+    const r = await Brain.think({...snapshot(side), ms, horizon:L.horizon, blunder:L.blunder, after});
     Brain.stats = {sims:r.sims, act:r.act};
     if (S !== g || g.over || !r.act || r.act.k === FieldAI.END) return;
     if (!await playAct(side, r.act)){ console.warn('AI move refused', r.act); return; }
@@ -1511,6 +1521,9 @@ async function restart(){
 $('#reset').onclick = restart;
 const sndBtn = $('#snd'), sndShow = () => { sndBtn.textContent = 'Звук: ' + (Sfx.on ? 'вкл' : 'выкл'); sndBtn.setAttribute('aria-pressed', Sfx.on); };
 sndBtn.onclick = () => { Sfx.toggle(); sndShow(); }; sndShow();
+const aiBtn = $('#ailevel'), aiShow = () => { aiBtn.textContent = 'ИИ: ' + AI_LEVELS[AI_LEVEL].name; };
+aiBtn.onclick = () => { const k = Object.keys(AI_LEVELS); AI_LEVEL = k[(k.indexOf(AI_LEVEL) + 1) % k.length]; try { localStorage.setItem('fieldAILevel', AI_LEVEL); } catch (e) {} aiShow(); };
+aiShow();
 const upBtn = $('#upmode'), upShow = () => { upBtn.textContent = 'Апгрейд: ' + (INSTANT_UP ? 'сразу' : 'вручную'); upBtn.setAttribute('aria-pressed', INSTANT_UP); };
 upBtn.onclick = () => {
   INSTANT_UP = !INSTANT_UP; try { localStorage.setItem('fieldInstantUp', INSTANT_UP ? '1' : '0'); } catch (e) {} upShow();

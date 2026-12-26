@@ -30,6 +30,7 @@ function context(req) {
     return d;
   };
   return {cols: req.cols, camp: !!req.camp, trio: req.upgrade === 'trio', stack: req.upgrade === 'stack', odds: req.odds, unlock: !!req.unlock, instant: !!req.instant,
+    horizon: req.horizon || HORIZON, blunder: req.blunder || 0,
     U: [req.units[0].map(def), req.units[1].map(def)]};
 }
 
@@ -330,7 +331,7 @@ function evaluate(G, s, me) {
 }
 
 /* ---------- search ---------- */
-const HORIZON = 4, C_PUCT = 1.1, TEMP = 2.4;          // a simulated game lasts until both sides have ended two turns
+const HORIZON = 4, C_PUCT = 1.1, TEMP = 2.4;          // by default a simulated game lasts until both sides have ended two turns (difficulty can shorten it)
 const node = () => ({n: 0, w: 0, ch: new Map()});
 function deal(G, s, side) { const n = s.hn[side]; s.hand[side] = [0, 0, 0, 0, 0, 0, 0]; for (let i = 0; i < n; i++) s.hand[side][roll(G, s, side)]++; }
 function choose(G, s, nd, me) {
@@ -364,7 +365,7 @@ class Search {
     const G = this.G, me = this.me, s = clone(this.s0), path = [this.root];
     deal(G, s, 1 - me);
     let nd = this.root, ends = 0, grown = false, guard = 0;
-    while (s.over < 0 && ends < HORIZON && guard++ < 160) {
+    while (s.over < 0 && ends < G.horizon && guard++ < 160) {
       if (grown) { const a = policy(G, s); if (a.k === END) ends++; apply(G, s, a); continue; }
       const a = choose(G, s, nd, me), k = keyOf(a); if (a.k === END) ends++;
       apply(G, s, a);
@@ -382,6 +383,8 @@ class Search {
     const A = actions(this.G, this.s0), kill = A.find(a => a.k === ATTACK && a.y === HERO && a.v === 60);
     if (kill) return {k: kill.k, x: kill.x, y: kill.y, key: keyOf(kill), n: 0, q: 1};   // the last blow is never postponed
     if (A.length === 1) return Object.assign(A[0], {key: keyOf(A[0]), n: 0, q: .5});
+    /* easier levels sometimes play a plausible move from the quick heuristic instead of the searched one */
+    if (this.G.blunder && Math.random() < this.G.blunder) { const a = policy(this.G, this.s0); return {k: a.k, x: a.x, y: a.y, key: keyOf(a), n: 0, q: .5, blunder: true}; }
     let b = null; for (const a of A) { const c = this.root.ch.get(keyOf(a)); if (c && c.n && (!b || c.n > b.n || (c.n === b.n && c.w / c.n > b.q))) b = {k: a.k, x: a.x, y: a.y, key: keyOf(a), n: c.n, q: c.w / c.n}; }
     return b || Object.assign(A[0], {key: 0, n: 0, q: .5});
   }
