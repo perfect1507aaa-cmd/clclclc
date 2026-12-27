@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Слиплись</title>
+<meta name="claude:search" content="Слиплись: мини-игра для перерыва, автобатлер с мержингом и растущими числами. Монстры живут в ящике стола, их склеивают парами и выставляют на коврик против писем, степлеров и понедельника. Бой идёт сам. Merge idle auto battler, incremental game in the spirit of Dota Underlords, with alliances, hybrids, bosses and prestige.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=Rubik:wght@500;700;800&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main>
+  <header>
+    <h1>Слиплись</h1>
+    <div class="money"><b id="gold">0</b><span id="rate"></span></div>
+    <button id="snd" type="button" aria-pressed="false">Звук выкл</button>
+  </header>
+
+  <section class="play" aria-label="Игра">
+    <div class="road"><b id="wave"></b><div id="dots" aria-hidden="true"></div><button id="push" type="button" hidden>Штурм</button></div>
+    <div id="arena" aria-label="Коврик: ваш отряд слева, враги справа"></div>
+    <div id="clans"></div>
+    <p id="hint" role="status"></p>
+    <div class="drawer">
+      <div id="lair" aria-label="Ящик с монстрами"></div>
+      <div class="front">
+        <div id="egg"><i></i></div>
+        <button id="buy" type="button"><span id="eggpic"></span><span>Купить яйцо<b id="buyc"></b></span></button>
+      </div>
+    </div>
+  </section>
+
+  <aside aria-label="Улучшения">
+    <h2>Улучшения</h2>
+    <div class="notes" id="ups"></div>
+    <h2>Большой ком</h2>
+    <div class="lump"><p id="lumpt"></p><button id="lump" type="button"></button></div>
+    <div class="notes pink" id="perks"></div>
+  </aside>
+</main>
+<div id="fx" aria-hidden="true"></div>
+<script src="core.js"></script>
+<script src="art.js"></script>
+<script src="game.js"></script>
+</body>
+</html>
